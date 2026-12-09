@@ -1,22 +1,24 @@
 #!/bin/bash
 set -e
 
-# build-android.sh - Cross-compile libnode shared library for Android aarch64
+# build-android.sh - Cross-compile libnode for Android: aarch64 (devices) or x86_64 (emulators, x86_64 Chromebooks)
 #
 # Requires: Android NDK (set ANDROID_NDK_HOME or NDK_PATH)
 #
 # Usage:
 #   NDK_PATH=/path/to/ndk ./build-android.sh
-#   ./build-android.sh --ndk /path/to/ndk
+#   ./build-android.sh --ndk /path/to/ndk [--arch arm64|x86_64]   (arm64 is the default)
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 NODE_VERSION=$(cat "$SCRIPT_DIR/NODE_VERSION" | tr -d '[:space:]')
 NDK="${ANDROID_NDK_HOME:-${NDK_PATH:-}}"
+ARCH=arm64
 
 while [[ $# -gt 0 ]]; do
     case $1 in
         --node-version) NODE_VERSION="$2"; shift 2 ;;
         --ndk) NDK="$2"; shift 2 ;;
+        --arch) ARCH="$2"; shift 2 ;;
         *) echo "Unknown option: $1"; exit 1 ;;
     esac
 done
@@ -26,7 +28,11 @@ if [ -z "$NDK" ]; then
     exit 1
 fi
 
-TARGET="android-aarch64"
+case "$ARCH" in
+    arm64) TARGET="android-aarch64" ;;
+    x86_64) TARGET="android-x86_64" ;;
+    *) echo "Error: --arch is arm64 or x86_64, not $ARCH"; exit 1 ;;
+esac
 echo "=== Building libnode v${NODE_VERSION} for ${TARGET} ==="
 
 SRC_DIR="${SCRIPT_DIR}/node-src"
@@ -65,9 +71,9 @@ export CXX_host=g++
 export CFLAGS="${CFLAGS:-} -fPIC -ftls-model=global-dynamic"
 export CXXFLAGS="${CXXFLAGS:-} -fPIC -ftls-model=global-dynamic"
 
-echo "Configuring for Android aarch64..."
+echo "Configuring for ${TARGET}..."
 # API level 33+ required: Bionic libc needs API 33 for backtrace functions used by V8
-./android-configure "$NDK" 33 arm64
+./android-configure "$NDK" 33 "$ARCH"
 
 NPROC=$(nproc 2>/dev/null || echo 4)
 echo "Building with ${NPROC} jobs..."

@@ -198,8 +198,28 @@ jobs:
           name: libnode-android-aarch64
           path: libnode-android-aarch64.tar.gz
 
+  build-android-x86_64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set up NDK
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r29   # Node 26's V8 needs std::atomic_ref (libc++ 19.1+); r28b ships 19.0, r29 ships a newer clang/libc++
+      - name: Install build deps
+        run: sudo apt-get update && sudo apt-get install -y python3 g++ make
+      - name: Build
+        run: ./build-android.sh --ndk ${{ steps.setup-ndk.outputs.ndk-path }} --arch x86_64
+      - name: Package
+        run: cd out/android-x86_64 && tar czf ../../libnode-android-x86_64.tar.gz .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: libnode-android-x86_64
+          path: libnode-android-x86_64.tar.gz
+
   release:
-    needs: [build-linux-x86_64, build-linux-aarch64, build-macos-x86_64, build-macos-aarch64, build-windows, build-android-aarch64]
+    needs: [build-linux-x86_64, build-linux-aarch64, build-macos-x86_64, build-macos-aarch64, build-windows, build-android-aarch64, build-android-x86_64]
     runs-on: ubuntu-latest
     if: ${{ always() && startsWith(github.ref, 'refs/tags/') }}
     permissions:
